@@ -1,0 +1,209 @@
+:root {
+    --primary-color: #FF6B6B;
+    /* Soft Red */
+    --secondary-color: #4ECDC4;
+    /* Mint Green */
+    --accent-color: #FFE66D;
+    /* Sunny Yellow */
+    --bg-color: #F7FFF7;
+    /* Off White */
+    --text-color: #292F36;
+    /* Dark Grey */
+    --font-main: 'Fredoka', sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: var(--font-main);
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+#app {
+    width: 100%;
+    max-width: 600px;
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    padding: 2rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.screen {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    transition: opacity 0.3s ease;
+}
+
+.hidden {
+    display: none !important;
+}
+
+h1,
+h2 {
+    text-align: center;
+    color: var(--primary-color);
+}
+
+h2 {
+    font-size: 1.2rem;
+    color: var(--text-color);
+    margin-bottom: 0.5rem;
+}
+
+.settings-group {
+    background: #f8f9fa;
+    padding: 1rem;
+    border-radius: 12px;
+}
+
+.options-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+}
+
+button {
+    font-family: var(--font-main);
+    border: none;
+    cursor: pointer;
+    transition: transform 0.1s;
+}
+
+button:active {
+    transform: scale(0.95);
+}
+
+.toggle-btn {
+    padding: 10px 20px;
+    border-radius: 50px;
+    background: white;
+    border: 2px solid #ddd;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.toggle-btn.selected {
+    background: var(--secondary-color);
+    color: white;
+    border-color: var(--secondary-color);
+}
+
+.user-dropdown {
+    width: 100%;
+    padding: 10px;
+    font-size: 1.2rem;
+    border: 2px solid #ddd;
+    border-radius: 10px;
+    background: white;
+    font-family: var(--font-main);
+    color: var(--text-color);
+    outline: none;
+}
+
+.primary-btn {
+    width: 100%;
+    padding: 15px;
+    font-size: 1.5rem;
+    font-weight: 700;
+    background: var(--primary-color);
+    color: white;
+    border-radius: 15px;
+    margin-top: 1rem;
+}
+
+.secondary-btn {
+    padding: 8px 16px;
+    font-size: 1rem;
+    font-weight: 600;
+    background: #e9ecef;
+    color: var(--text-color);
+    border-radius: 10px;
+    border: none;
+}
+
+.secondary-btn:hover {
+    background: #dee2e6;
+}
+
+/* Game Screen Styles */
+.game-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+#question-area {
+    font-size: 4rem;
+    text-align: center;
+    margin: 2rem 0;
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+/* Input Styles */
+.mc-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.mc-btn {
+    padding: 20px;
+    font-size: 2rem;
+    background: white;
+    border: 3px solid var(--secondary-color);
+    border-radius: 15px;
+    color: var(--text-color);
+    font-weight: 700;
+}
+
+.mc-btn:hover {
+    background: var(--secondary-color);
+    color: white;
+}
+
+#text-answer {
+    width: 100%;
+    font-size: 3rem;
+    text-align: center;
+    padding: 10px;
+    border: 3px solid var(--secondary-color);
+    border-radius: 15px;
+    font-family: var(--font-main);
+    outline: none;
+}
+
+#feedback-area {
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    min-height: 2rem;
+}
+
+.feedback-correct {
+    color: var(--secondary-color);
+}
+
+.feedback-wrong {
+    color: var(--primary-color);
+}
+
+.feedback-slow {
+    color: #ff9f1c;
+    /* Orange */
+}
