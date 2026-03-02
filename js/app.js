@@ -151,6 +151,8 @@ class InputHandler {
         this.game = gameContext;
         this.recognition = null;
         this.isListening = false;
+        this.onSpeechResult = null;
+        this.onSpeechStatus = null;
 
         this.initSpeech();
     }
@@ -159,34 +161,60 @@ class InputHandler {
         if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             this.recognition = new SpeechRecognition();
-            this.recognition.continuous = false;
+            this.recognition.continuous = true;
             this.recognition.lang = 'en-US';
-            this.recognition.interimResults = false;
+            this.recognition.interimResults = true;
             this.recognition.maxAlternatives = 1;
 
             this.recognition.onresult = (event) => {
-                const transcript = event.results[0][0].transcript;
-                console.log('Speech result:', transcript);
-                // Simple parsing: find the first number
-                const number = transcript.match(/\d+/);
-                if (number) {
-                    this.game.checkAnswer(number[0]);
-                } else {
-                    // Maybe show "Didn't catch that"
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
                 }
-                this.isListening = false;
-                this.updateSpeechStatus('Processing...');
+
+                const transcript = finalTranscript || interimTranscript;
+                console.log('Speech result:', transcript);
+
+                let number = transcript.match(/\d+/);
+                let parsedNum = number ? number[0] : null;
+
+                if (!parsedNum) {
+                    const wordToNum = {
+                        'zero': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4,
+                        'five': 5, 'six': 6, 'seven': 7, 'eight': 8, 'nine': 9,
+                        'ten': 10, 'eleven': 11, 'twelve': 12, 'thirteen': 13,
+                        'fourteen': 14, 'fifteen': 15, 'sixteen': 16, 'seventeen': 17,
+                        'eighteen': 18, 'nineteen': 19, 'twenty': 20
+                    };
+                    const words = transcript.toLowerCase().replace(/[^a-z\s]/g, '').split(/\s+/);
+                    for (const w of words) {
+                        if (wordToNum[w] !== undefined) {
+                            parsedNum = wordToNum[w].toString();
+                            break;
+                        }
+                    }
+                }
+
+                if (this.onSpeechResult) {
+                    this.onSpeechResult(transcript, parsedNum);
+                }
             };
 
             this.recognition.onerror = (event) => {
                 console.error('Speech error', event.error);
                 this.isListening = false;
-                this.updateSpeechStatus('Error/Retry');
+                if (this.onSpeechStatus) this.onSpeechStatus('Error');
             };
 
             this.recognition.onend = () => {
                 this.isListening = false;
-                this.updateSpeechStatus('Mic Off');
+                if (this.onSpeechStatus) this.onSpeechStatus('Idle');
             };
         }
     }
@@ -196,7 +224,7 @@ class InputHandler {
             try {
                 this.recognition.start();
                 this.isListening = true;
-                this.updateSpeechStatus('Listening...');
+                if (this.onSpeechStatus) this.onSpeechStatus('Listening...');
             } catch (e) {
                 console.error(e);
             }
@@ -206,14 +234,7 @@ class InputHandler {
     stopListening() {
         if (this.recognition && this.isListening) {
             this.recognition.stop();
-            this.isListening = false;
-            this.updateSpeechStatus('Mic Off');
         }
-    }
-
-    updateSpeechStatus(status) {
-        const badge = document.getElementById('mic-status');
-        if (badge) badge.textContent = status;
     }
 }
 
@@ -363,10 +384,17 @@ class UIManager {
         if (inputMode === 'choice') {
             const container = document.createElement('div');
             container.className = 'mc-options';
-            question.options.forEach(opt => {
+
+            const gamepadLabels = ['A', 'B', 'X', 'Y'];
+            const gamepadClasses = ['btn-a', 'btn-b', 'btn-x', 'btn-y'];
+
+            question.options.forEach((opt, index) => {
                 const btn = document.createElement('button');
                 btn.className = 'mc-btn';
-                btn.textContent = opt;
+
+                const labelStr = gamepadLabels[index] ? `<span class="gamepad-badge ${gamepadClasses[index]}">${gamepadLabels[index]}</span>` : '';
+                btn.innerHTML = `${labelStr}<span class="mc-text">${opt}</span>`;
+
                 btn.onclick = () => this.inputHandler(opt);
                 container.appendChild(btn);
             });
@@ -386,17 +414,79 @@ class UIManager {
             setTimeout(() => input.focus(), 100);
         } else if (inputMode === 'voice') {
             const container = document.createElement('div');
-            container.style.textAlign = 'center';
+            container.className = 'voice-container';
 
-            const badge = document.createElement('div');
-            badge.id = 'mic-status';
-            badge.textContent = 'Preparing Mic...';
-            badge.style.fontSize = '1.5rem';
-            badge.style.color = 'var(--primary-color)';
-            badge.style.fontWeight = 'bold';
-            badge.style.marginTop = '20px';
+            const transcriptDisplay = document.createElement('div');
+            transcriptDisplay.id = 'voice-transcript';
+            transcriptDisplay.textContent = 'Hold mic to speak...';
+            transcriptDisplay.className = 'voice-transcript';
 
-            container.appendChild(badge);
+            const controls = document.createElement('div');
+            controls.className = 'voice-controls';
+
+            const micBtn = document.createElement('button');
+            micBtn.id = 'mic-btn';
+            micBtn.className = 'primary-btn mic-btn';
+            micBtn.textContent = '🎤 Hold to Speak';
+
+            const submitBtn = document.createElement('button');
+            submitBtn.id = 'voice-submit-btn';
+            submitBtn.className = 'primary-btn voice-submit-btn hidden';
+            submitBtn.textContent = 'Submit';
+
+            let detectedNumber = null;
+
+            const startRecord = (e) => {
+                if (e) e.preventDefault();
+                this.inputHandler.startListening();
+            };
+
+            const stopRecord = (e) => {
+                if (e) e.preventDefault();
+                this.inputHandler.stopListening();
+            };
+
+            micBtn.addEventListener('mousedown', startRecord);
+            micBtn.addEventListener('mouseup', stopRecord);
+            micBtn.addEventListener('mouseleave', stopRecord);
+            micBtn.addEventListener('touchstart', startRecord, { passive: false });
+            micBtn.addEventListener('touchend', stopRecord, { passive: false });
+
+            submitBtn.onclick = () => {
+                if (detectedNumber !== null) {
+                    submitBtn.disabled = true;
+                    this.inputHandler.game.checkAnswer(detectedNumber);
+                }
+            };
+
+            this.inputHandler.onSpeechResult = (transcript, num) => {
+                let displayHtml = `Heard: "<strong>${transcript}</strong>"`;
+                if (num !== null) {
+                    detectedNumber = num;
+                    displayHtml += `<br><span style="color:var(--secondary-color)">Detected: ${num}</span>`;
+                    submitBtn.classList.remove('hidden');
+                } else {
+                    displayHtml += '<br><span style="color:var(--primary-color)">No number detected</span>';
+                    submitBtn.classList.add('hidden');
+                }
+                transcriptDisplay.innerHTML = displayHtml;
+            };
+
+            this.inputHandler.onSpeechStatus = (status) => {
+                if (status === 'Listening...') {
+                    micBtn.classList.add('recording');
+                    micBtn.textContent = '🎤 Listening...';
+                } else {
+                    micBtn.classList.remove('recording');
+                    micBtn.textContent = '🎤 Hold to Speak';
+                }
+            };
+
+            controls.appendChild(micBtn);
+            controls.appendChild(submitBtn);
+
+            container.appendChild(transcriptDisplay);
+            container.appendChild(controls);
             inputArea.appendChild(container); // Just append wrapper
         }
 
@@ -531,10 +621,6 @@ class Game {
 
         this.ui.displayQuestion(q, this.settings.inputMode);
 
-        if (this.settings.inputMode === 'voice') {
-            this.inputHandler.startListening();
-        }
-
         this.stats.totalQuestions++;
         this.ui.updateStats(this.stats);
     }
@@ -618,9 +704,132 @@ class Game {
     }
 }
 
+// --- GamepadController.js ---
+class GamepadController {
+    constructor(uiManager, game) {
+        this.ui = uiManager;
+        this.game = game;
+        this.gamepads = {};
+        this.buttonStates = {};
+        this.lastNavTime = 0;
+
+        window.addEventListener("gamepadconnected", (e) => {
+            console.log("Gamepad connected:", e.gamepad.id);
+        });
+
+        this.loop = this.loop.bind(this);
+        requestAnimationFrame(this.loop);
+    }
+
+    loop() {
+        const gamepads = navigator.getGamepads ? navigator.getGamepads() : (navigator.webkitGetGamepads ? navigator.webkitGetGamepads() : []);
+        for (let i = 0; i < gamepads.length; i++) {
+            const gp = gamepads[i];
+            if (gp) {
+                this.updateGamepad(gp);
+            }
+        }
+        requestAnimationFrame(this.loop);
+    }
+
+    updateGamepad(gp) {
+        if (!this.buttonStates[gp.index]) {
+            this.buttonStates[gp.index] = [];
+        }
+
+        const pressed = (b) => typeof b === "object" ? b.pressed : b === 1.0;
+
+        for (let b = 0; b < gp.buttons.length; b++) {
+            const isPressed = pressed(gp.buttons[b]);
+            const wasPressed = this.buttonStates[gp.index][b];
+
+            if (isPressed && !wasPressed) {
+                this.handleButtonPress(b);
+            }
+
+            this.buttonStates[gp.index][b] = isPressed;
+        }
+
+        const now = Date.now();
+        if (now - this.lastNavTime > 200) {
+            let moved = false;
+            // Handle D-pad and Left Stick
+            if ((gp.axes[1] && gp.axes[1] < -0.5) || (gp.buttons[12] && pressed(gp.buttons[12]))) { // Up
+                this.navigateMenu("up"); moved = true;
+            } else if ((gp.axes[1] && gp.axes[1] > 0.5) || (gp.buttons[13] && pressed(gp.buttons[13]))) { // Down
+                this.navigateMenu("down"); moved = true;
+            } else if ((gp.axes[0] && gp.axes[0] < -0.5) || (gp.buttons[14] && pressed(gp.buttons[14]))) { // Left
+                this.navigateMenu("left"); moved = true;
+            } else if ((gp.axes[0] && gp.axes[0] > 0.5) || (gp.buttons[15] && pressed(gp.buttons[15]))) { // Right
+                this.navigateMenu("right"); moved = true;
+            }
+            if (moved) this.lastNavTime = now;
+        }
+    }
+
+    handleButtonPress(buttonIndex) {
+        // In Game Screen - Multiple Choice Options
+        if (this.game.gameState.active && this.game.settings.inputMode === 'choice') {
+            const mcButtons = document.querySelectorAll('.mc-btn');
+            if (mcButtons.length > 0) {
+                // Map: A->0, B->1, X->2, Y->3
+                let targetIndex = -1;
+                if (buttonIndex === 0) targetIndex = 0;      // Start (A)
+                else if (buttonIndex === 1) targetIndex = 1; // Right (B)
+                else if (buttonIndex === 2) targetIndex = 2; // Left (X)
+                else if (buttonIndex === 3) targetIndex = 3; // Top (Y)
+
+                if (targetIndex !== -1 && mcButtons[targetIndex]) {
+                    mcButtons[targetIndex].click();
+                    return;
+                }
+            }
+        }
+
+        // Global Select Action (A button = index 0)
+        if (buttonIndex === 0) {
+            const active = document.activeElement;
+            if (active && (active.tagName === "BUTTON" || active.tagName === "SELECT")) {
+                active.click();
+            } else if (!this.ui.screens.landing.classList.contains('hidden')) {
+                const startBtn = document.getElementById('start-btn');
+                if (startBtn) startBtn.click();
+            } else if (!this.ui.screens.summary.classList.contains('hidden')) {
+                const restartBtn = document.getElementById('restart-btn');
+                if (restartBtn) restartBtn.click();
+            }
+        }
+    }
+
+    navigateMenu(direction) {
+        // Skip navigation if game is active and in choice mode (handled directly by A/B/X/Y)
+        if (this.game.gameState.active && this.game.settings.inputMode === 'choice') return;
+
+        const focusable = Array.from(document.querySelectorAll('button:not(:disabled), select:not(:disabled)')).filter(el => {
+            return (el.offsetWidth > 0 || el.offsetHeight > 0) && !el.closest('.hidden');
+        });
+
+        if (focusable.length === 0) return;
+
+        let currentIndex = focusable.indexOf(document.activeElement);
+        if (currentIndex === -1) {
+            focusable[0].focus();
+            return;
+        }
+
+        // Simple sequential navigation
+        if (direction === "down" || direction === "right") {
+            focusable[(currentIndex + 1) % focusable.length].focus();
+        } else if (direction === "up" || direction === "left") {
+            focusable[(currentIndex - 1 + focusable.length) % focusable.length].focus();
+        }
+    }
+}
+
 // --- Main ---
 document.addEventListener('DOMContentLoaded', () => {
     const ui = new UIManager();
     const game = new Game(ui);
-    console.log('Math Game Initialized');
+    const gamepad = new GamepadController(ui, game);
+    console.log('Math Game Initialized with Gamepad Support');
 });
