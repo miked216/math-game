@@ -347,6 +347,10 @@ class UIManager {
         this.inputHandler = handler;
     }
 
+    bindVoice(handler) {
+        this.voiceHandler = handler;
+    }
+
     bindRestart(handler) {
         document.getElementById('restart-btn').onclick = handler;
     }
@@ -387,10 +391,11 @@ class UIManager {
 
             const gamepadLabels = ['A', 'B', 'X', 'Y'];
             const gamepadClasses = ['btn-a', 'btn-b', 'btn-x', 'btn-y'];
+            const layoutClasses = ['layout-a', 'layout-b', 'layout-x', 'layout-y'];
 
             question.options.forEach((opt, index) => {
                 const btn = document.createElement('button');
-                btn.className = 'mc-btn';
+                btn.className = `mc-btn ${layoutClasses[index] || ''}`;
 
                 const labelStr = gamepadLabels[index] ? `<span class="gamepad-badge ${gamepadClasses[index]}">${gamepadLabels[index]}</span>` : '';
                 btn.innerHTML = `${labelStr}<span class="mc-text">${opt}</span>`;
@@ -438,12 +443,12 @@ class UIManager {
 
             const startRecord = (e) => {
                 if (e) e.preventDefault();
-                this.inputHandler.startListening();
+                this.voiceHandler.startListening();
             };
 
             const stopRecord = (e) => {
                 if (e) e.preventDefault();
-                this.inputHandler.stopListening();
+                this.voiceHandler.stopListening();
             };
 
             micBtn.addEventListener('mousedown', startRecord);
@@ -455,11 +460,11 @@ class UIManager {
             submitBtn.onclick = () => {
                 if (detectedNumber !== null) {
                     submitBtn.disabled = true;
-                    this.inputHandler.game.checkAnswer(detectedNumber);
+                    this.inputHandler(detectedNumber);
                 }
             };
 
-            this.inputHandler.onSpeechResult = (transcript, num) => {
+            this.voiceHandler.onSpeechResult = (transcript, num) => {
                 let displayHtml = `Heard: "<strong>${transcript}</strong>"`;
                 if (num !== null) {
                     detectedNumber = num;
@@ -472,7 +477,7 @@ class UIManager {
                 transcriptDisplay.innerHTML = displayHtml;
             };
 
-            this.inputHandler.onSpeechStatus = (status) => {
+            this.voiceHandler.onSpeechStatus = (status) => {
                 if (status === 'Listening...') {
                     micBtn.classList.add('recording');
                     micBtn.textContent = '🎤 Listening...';
@@ -579,6 +584,7 @@ class Game {
     init() {
         this.ui.bindStartGame((settings) => this.startGame(settings));
         this.ui.bindInput((answer) => this.checkAnswer(answer));
+        this.ui.bindVoice(this.inputHandler);
         this.ui.bindRestart(() => this.resetGame());
         this.ui.bindEndGame(() => this.resetGame());
         this.ui.bindEditGame(() => this.editGame());
@@ -723,11 +729,18 @@ class GamepadController {
 
     loop() {
         const gamepads = navigator.getGamepads ? navigator.getGamepads() : (navigator.webkitGetGamepads ? navigator.webkitGetGamepads() : []);
+        let isConnected = false;
         for (let i = 0; i < gamepads.length; i++) {
             const gp = gamepads[i];
             if (gp) {
                 this.updateGamepad(gp);
+                isConnected = true;
             }
+        }
+        if (isConnected) {
+            document.body.classList.add('gamepad-active');
+        } else {
+            document.body.classList.remove('gamepad-active');
         }
         requestAnimationFrame(this.loop);
     }

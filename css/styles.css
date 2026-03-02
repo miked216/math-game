@@ -282,7 +282,7 @@ button:active {
 }
 
 .gamepad-badge {
-    display: inline-flex;
+    display: none;
     align-items: center;
     justify-content: center;
     min-width: 32px;
@@ -320,4 +320,32 @@ button:focus,
 select:focus {
     outline: 3px solid var(--primary-color);
     outline-offset: 2px;
+}
+
+body.gamepad-active .gamepad-badge {
+    display: inline-flex;
+}
+
+body.gamepad-active .mc-options {
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-areas:
+        ". opt-y ."
+        "opt-x . opt-b"
+        ". opt-a .";
+}
+
+body.gamepad-active .layout-y {
+    grid-area: opt-y;
+}
+
+body.gamepad-active .layout-x {
+    grid-area: opt-x;
+}
+
+body.gamepad-active .layout-b {
+    grid-area: opt-b;
+}
+
+body.gamepad-active .layout-a {
+    grid-area: opt-a;
 }
